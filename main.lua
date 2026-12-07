@@ -1,8 +1,9 @@
-
 --[[
-    BLOX FRUITS TOOL - GIAO DIỆN THỬ NGHIỆM
-    Chạy trong Roblox Studio.
-    Phím RightControl: Ẩn hoặc hiện menu.
+    FERGUS AIM ASSIST - ROBLOX STUDIO
+    Đặt LocalScript này trong StarterPlayer > StarterPlayerScripts.
+    Tạo thư mục workspace.Targets và đặt NPC/quái/boss vào đó.
+    Phím RightControl: ẩn/hiện menu.
+    Bản này chỉ nhắm các mô hình NPC trong trò chơi do bạn kiểm soát.
 ]]
 
 local Players = game:GetService("Players")
@@ -10,175 +11,118 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Player = Players.LocalPlayer
+local PlayerGui = Player:WaitForChild("PlayerGui")
+local Camera = workspace.CurrentCamera
 
 local Settings = {
-    ESP = false,
-    Nametag = true,
-    FOV = true,
+    Aim = false,
+    ESP = true,
+    FOVVisible = true,
+    FOVSize = 150,
     Speed = 16,
     Jump = 50,
-    FOVSize = 120
+    Smoothness = 0.18,
 }
 
+local oldGui = PlayerGui:FindFirstChild("FergusAim")
+if oldGui then oldGui:Destroy() end
+
 local Gui = Instance.new("ScreenGui")
-Gui.Name = "FergusTool"
+Gui.Name = "FergusAim"
 Gui.ResetOnSpawn = false
-Gui.Parent = Player:WaitForChild("PlayerGui")
+Gui.Parent = PlayerGui
 
 local Main = Instance.new("Frame")
-Main.Size = UDim2.fromOffset(310, 350)
-Main.Position = UDim2.new(0.5, -155, 0.5, -175)
-Main.BackgroundColor3 = Color3.fromRGB(22, 22, 29)
+Main.Name = "Main"
+Main.Size = UDim2.fromOffset(300, 390)
+Main.Position = UDim2.new(0, 25, 0.25, 0)
+Main.BackgroundColor3 = Color3.fromRGB(24, 25, 34)
 Main.BorderSizePixel = 0
 Main.Parent = Gui
+Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 12)
 
-local Corner = Instance.new("UICorner")
-Corner.CornerRadius = UDim.new(0, 12)
-Corner.Parent = Main
+local Padding = Instance.new("UIPadding")
+Padding.PaddingLeft = UDim.new(0, 12)
+Padding.PaddingRight = UDim.new(0, 12)
+Padding.PaddingTop = UDim.new(0, 10)
+Padding.Parent = Main
 
-local function Label(text, y)
-    local L = Instance.new("TextLabel")
-    L.Size = UDim2.new(1, -20, 0, 30)
-    L.Position = UDim2.fromOffset(10, y)
-    L.BackgroundTransparency = 1
-    L.Text = text
-    L.TextColor3 = Color3.new(1, 1, 1)
-    L.TextSize = 15
-    L.Font = Enum.Font.GothamBold
-    L.TextXAlignment = Enum.TextXAlignment.Left
-    L.Parent = Main
-    return L
+local Layout = Instance.new("UIListLayout")
+Layout.Padding = UDim.new(0, 7)
+Layout.SortOrder = Enum.SortOrder.LayoutOrder
+Layout.Parent = Main
+
+local function makeLabel(text, height, bold)
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, 0, 0, height or 24)
+    label.BackgroundTransparency = 1
+    label.Text = text
+    label.TextColor3 = Color3.fromRGB(240, 242, 255)
+    label.TextSize = 14
+    label.Font = bold and Enum.Font.GothamBold or Enum.Font.Gotham
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Parent = Main
+    return label
 end
 
-local function Button(text, y, callback)
-    local B = Instance.new("TextButton")
-    B.Size = UDim2.new(1, -20, 0, 32)
-    B.Position = UDim2.fromOffset(10, y)
-    B.BackgroundColor3 = Color3.fromRGB(48, 48, 62)
-    B.TextColor3 = Color3.new(1, 1, 1)
-    B.TextSize = 13
-    B.Font = Enum.Font.Gotham
-    B.Text = text
-    B.Parent = Main
-
-    Instance.new("UICorner", B).CornerRadius = UDim.new(0, 7)
-
-    B.MouseButton1Click:Connect(callback)
-    return B
+local function makeButton(text, callback)
+    local button = Instance.new("TextButton")
+    button.Size = UDim2.new(1, 0, 0, 32)
+    button.BackgroundColor3 = Color3.fromRGB(48, 53, 72)
+    button.TextColor3 = Color3.new(1, 1, 1)
+    button.TextSize = 13
+    button.Font = Enum.Font.GothamSemibold
+    button.Text = text
+    button.AutoButtonColor = true
+    button.Parent = Main
+    Instance.new("UICorner", button).CornerRadius = UDim.new(0, 7)
+    button.MouseButton1Click:Connect(callback)
+    return button
 end
 
-Label("FERGUS TOOL", 8)
-Label("CÀI ĐẶT HIỂN THỊ", 43)
+local function makeSlider(title, minValue, maxValue, initial, callback)
+    local holder = Instance.new("Frame")
+    holder.Size = UDim2.new(1, 0, 0, 48)
+    holder.BackgroundTransparency = 1
+    holder.Parent = Main
 
-local ESPButton = Button("ESP: TẮT", 78, function()
-    Settings.ESP = not Settings.ESP
-    ESPButton.Text = "ESP: " .. (Settings.ESP and "BẬT" or "TẮT")
-end)
+    local valueLabel = Instance.new("TextLabel")
+    valueLabel.Size = UDim2.new(1, 0, 0, 20)
+    valueLabel.BackgroundTransparency = 1
+    valueLabel.TextColor3 = Color3.fromRGB(235, 238, 250)
+    valueLabel.TextSize = 12
+    valueLabel.Font = Enum.Font.Gotham
+    valueLabel.TextXAlignment = Enum.TextXAlignment.Left
+    valueLabel.Text = title .. ": " .. tostring(initial)
+    valueLabel.Parent = holder
 
-local NameButton = Button("NAMETAG: BẬT", 117, function()
-    Settings.Nametag = not Settings.Nametag
-    NameButton.Text = "NAMETAG: " ..
-        (Settings.Nametag and "BẬT" or "TẮT")
-end)
+    local bar = Instance.new("TextButton")
+    bar.Position = UDim2.fromOffset(0, 27)
+    bar.Size = UDim2.new(1, 0, 0, 12)
+    bar.BackgroundColor3 = Color3.fromRGB(65, 68, 86)
+    bar.Text = ""
+    bar.AutoButtonColor = false
+    bar.Parent = holder
+    Instance.new("UICorner", bar).CornerRadius = UDim.new(1, 0)
 
-local FOVButton = Button("FOV: BẬT", 156, function()
-    Settings.FOV = not Settings.FOV
-    FOVButton.Text = "FOV: " ..
-        (Settings.FOV and "BẬT" or "TẮT")
-end)
+    local fill = Instance.new("Frame")
+    fill.Size = UDim2.fromScale((initial - minValue) / (maxValue - minValue), 1)
+    fill.BackgroundColor3 = Color3.fromRGB(0, 190, 255)
+    fill.BorderSizePixel = 0
+    fill.Parent = bar
+    Instance.new("UICorner", fill).CornerRadius = UDim.new(1, 0)
 
-Label("TỐC ĐỘ CHẠY", 195)
-
-local SpeedButton = Button("TỐC ĐỘ: 16", 225, function()
-    Settings.Speed = Settings.Speed + 4
-    if Settings.Speed > 40 then
-        Settings.Speed = 16
-    end
-    SpeedButton.Text = "TỐC ĐỘ: " .. Settings.Speed
-end)
-
-Label("ĐỘ CAO NHẢY", 264)
-
-local JumpButton = Button("ĐỘ CAO: 50", 294, function()
-    Settings.Jump = Settings.Jump + 10
-    if Settings.Jump > 100 then
-        Settings.Jump = 50
-    end
-    JumpButton.Text = "ĐỘ CAO: " .. Settings.Jump
-end)
-
-local Circle = Drawing and Drawing.new("Circle")
-
-if Circle then
-    Circle.Color = Color3.fromRGB(0, 200, 255)
-    Circle.Thickness = 2
-    Circle.NumSides = 64
-    Circle.Filled = false
-end
-
-RunService.RenderStepped:Connect(function()
-    local Character = Player.Character
-    local Humanoid = Character and Character:FindFirstChildOfClass("Humanoid")
-
-    if Humanoid then
-        Humanoid.WalkSpeed = Settings.Speed
-        Humanoid.UseJumpPower = true
-        Humanoid.JumpPower = Settings.Jump
+    local dragging = false
+    local function updateFromX(x)
+        local percent = math.clamp((x - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1)
+        local value = math.floor(minValue + percent * (maxValue - minValue) + 0.5)
+        fill.Size = UDim2.fromScale(percent, 1)
+        valueLabel.Text = title .. ": " .. tostring(value)
+        callback(value)
     end
 
-    if Circle then
-        Circle.Visible = Settings.FOV
-        Circle.Radius = Settings.FOVSize
-        Circle.Position = UserInputService:GetMouseLocation()
-    end
-end)
-
-local function UpdateESP()
-    for _, Target in ipairs(Players:GetPlayers()) do
-        if Target ~= Player and Target.Character then
-            local Character = Target.Character
-            local Head = Character:FindFirstChild("Head")
-
-            if Head then
-                local Tag = Head:FindFirstChild("FergusTag")
-
-                if Settings.ESP or Settings.Nametag then
-                    if not Tag then
-                        Tag = Instance.new("BillboardGui")
-                        Tag.Name = "FergusTag"
-                        Tag.Size = UDim2.fromOffset(150, 35)
-                        Tag.StudsOffset = Vector3.new(0, 2, 0)
-                        Tag.AlwaysOnTop = true
-                        Tag.Parent = Head
-
-                        local Text = Instance.new("TextLabel")
-                        Text.Size = UDim2.fromScale(1, 1)
-                        Text.BackgroundTransparency = 1
-                        Text.TextColor3 = Color3.fromRGB(0, 255, 180)
-                        Text.TextStrokeTransparency = 0
-                        Text.TextScaled = true
-                        Text.Parent = Tag
-                    end
-
-                    Tag.Enabled = Settings.Nametag or Settings.ESP
-                    Tag:FindFirstChildOfClass("TextLabel").Text =
-                        Target.DisplayName
-                elseif Tag then
-                    Tag:Destroy()
-                end
-            end
-        end
-    end
-end
-
-RunService.Heartbeat:Connect(UpdateESP)
-
-UserInputService.InputBegan:Connect(function(Input, Processed)
-    if Processed then return end
-
-    if Input.KeyCode == Enum.KeyCode.RightControl then
-        Main.Visible = not Main.Visible
-    end
-end)
-
-print("FERGUS TOOL ĐÃ KHỞI ĐỘNG")
+    bar.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+            or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            updateFromX(input.Position.X)
